@@ -42,8 +42,6 @@ public final class Tempo implements ModInitializer {
 
         ServerLivingEntityEvents.ALLOW_DEATH.register((entity, source, amount) -> {
             if (!(entity instanceof ServerPlayer player) || source.is(DamageTypes.GENERIC_KILL)) return true;
-            if ("true".equals(System.getenv("TEMPO_DEBUG"))) System.out.println("Tempo: ALLOW_DEATH " + player.getHealth()
-                    + " removed=" + player.isRemoved() + " survival=" + survival(player));
             // Health is already zero here. Cancel death only after a successful rescue.
             return !rewind(player, 5, true);
         });
@@ -65,7 +63,7 @@ public final class Tempo implements ModInitializer {
             command.then(Commands.literal("status").executes(ctx -> {
                 var player = ctx.getSource().getPlayerOrException();
                 var memory = memories.get(player);
-                var target = memory == null || memory.level != player.level() || !survival(player)
+                var target = memory == null || memory.level != player.level() || !survival(player) || player.isSleeping()
                         ? null : memory.timeline.find(memory.level.getGameTime(), 5, m -> m.safe(memory.level, player));
                 message(player, target == null ? "Sem destino seguro para resgate." : "Resgate disponível agora.");
                 return target == null ? 0 : 1;
@@ -88,7 +86,7 @@ public final class Tempo implements ModInitializer {
         return !player.isCreative() && !player.isSpectator();
     }
 
-    private boolean rewind(ServerPlayer player, int seconds, boolean fatal) {
+    static boolean rewind(ServerPlayer player, int seconds, boolean fatal) {
         if (!survival(player) || player.isRemoved() || (!fatal && !player.isAlive())) {
             if (!fatal) message(player, "Tempo indisponível neste modo de jogo.");
             return false;
@@ -97,8 +95,6 @@ public final class Tempo implements ModInitializer {
         long now = player.level().getGameTime();
         var target = memory == null || memory.level != player.level() ? null
                 : memory.timeline.find(now, seconds, m -> m.safe(memory.level, player));
-        if ("true".equals(System.getenv("TEMPO_DEBUG"))) System.out.println("Tempo: tick=" + now + " history=" + (memory != null)
-                + " target=" + target + " sleeping=" + player.isSleeping());
         if (target == null || player.isSleeping()) {
             if (!fatal) message(player, "Sem destino seguro. Fique em terra firme por " + seconds + " s.");
             return false;

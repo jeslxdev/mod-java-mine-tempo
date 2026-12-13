@@ -41,7 +41,7 @@ public class RescueTest {
         if (sample.safe(level, player)) throw new AssertionError("Destino obstruído");
         helper.setBlock(floor.above(), Blocks.AIR);
 
-        // This player is detached from the player list, so simulate its initial ticks explicitly.
+        // This player is detached from the player list, so advance its spawn protection explicitly.
         for (int i = 0; i < 100; i++) player.tick();
         helper.runAfterDelay(80, () -> {
             player.setGameMode(GameType.SURVIVAL);
@@ -50,31 +50,29 @@ public class RescueTest {
             player.setPos(origin);
             player.setOnGround(true);
             player.setHealth(17);
-            var before = Moment.capture(player, null);
-            System.out.println("Tempo test: sample=" + before + " safe=" + before.safe(level, player)
-                    + " spectator=" + player.isSpectator() + " creative=" + player.isCreative()
-                    + " removed=" + player.isRemoved() + " sleeping=" + player.isSleeping());
+            // Seed a manual 10-second return, then exercise a separate fatal 5-second return.
+            Tempo.record(player, level.getGameTime() - 200);
+            player.setPos(origin.add(2, 0, 0));
+            if (!Tempo.rewind(player, 10, false) || player.position().distanceTo(origin) > .001
+                    || Tempo.rewind(player, 5, false)) throw new AssertionError("Retorno manual ou consumo");
+        });
+        helper.runAfterDelay(130, () -> {
+            player.setPos(origin);
+            player.setOnGround(true);
+            player.setHealth(17);
             Tempo.record(player, level.getGameTime() - 100);
             player.setPos(origin.add(2, 0, 0));
             player.setDeltaMovement(0, -2, 0);
             player.fallDistance = 50;
-            System.out.println("Tempo test: landing safe=" + before.safe(level, player));
-            System.out.println("Tempo test: invulnerable=" + player.isInvulnerableTo(level, player.damageSources().fall()));
             boolean damage = player.hurtServer(level, player.damageSources().fall(), 1000);
-            if (!damage) {
-                for (var type : java.util.List.of(ServerPlayer.class, ServerGamePacketListenerImpl.class,
-                        net.minecraft.world.entity.Entity.class)) {
-                    for (var m : type.getMethods()) {
-                        if (m.getName().matches("(?i).*(invul|loaded|spawnprotect|iscreative).*")) System.out.println("Tempo test: " + m);
-                    }
-                }
-            }
             if (!player.isAlive() || player.getHealth() != 17 || player.position().distanceTo(origin) > .001
                     || player.fallDistance != 0 || player.getDeltaMovement().lengthSqr() > .0001) {
                 throw new AssertionError("Resgate falhou: " + player.position() + ", HP " + player.getHealth()
                         + ", origem " + origin + ", dano " + damage + ", queda " + player.fallDistance
                         + ", velocidade " + player.getDeltaMovement());
             }
+            if (player.hurtServer(level, player.damageSources().generic(), 1000) || !player.isAlive())
+                throw new AssertionError("Proteção após o resgate");
             helper.succeed();
         });
     }

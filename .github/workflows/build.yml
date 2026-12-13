@@ -7,14 +7,12 @@ permissions:
   contents: read
 jobs:
   build:
-    env:
-      TEMPO_DEBUG: 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        minecraft: ['26.4']
+        minecraft: ['26.4', '26.3', '26.2', '26.1.2', '26.1.1', '26.1', '1.21.11', '1.21.1']
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-java@v5
@@ -30,3 +28,34 @@ jobs:
           name: Tempo-${{ matrix.minecraft }}
           path: build/libs/tempo-1.0.0+${{ matrix.minecraft }}.jar
           if-no-files-found: error
+  release:
+    needs: build
+    if: github.event_name == 'push' && startsWith(github.event.head_commit.message, 'Release v1.0.0 ')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: Tempo-*
+          merge-multiple: true
+          path: jars
+      - name: Publicar os JARs validados
+        working-directory: jars
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(find . -type f -name '*.jar' | wc -l)" -eq 8
+          for jar in *.jar; do
+            unzip -tq "$jar"
+            unzip -p "$jar" fabric.mod.json | jq -e '.id == "tempo"'
+            unzip -Z1 "$jar" | grep -Fx 'dev/jeslx/tempo/Tempo.class'
+            unzip -Z1 "$jar" | grep -Fx 'dev/jeslx/tempo/TempoClient.class'
+          done
+          sha256sum *.jar > SHA256SUMS.txt
+          gh release create v1.0.0 --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title 'Tempo 1.0.0 • Fabric' \
+            --notes 'Escolha o JAR correspondente à versão exata do seu Minecraft Java. Requer Fabric Loader 0.20.1+ e Fabric API. R volta 5 s e Agachar + R volta 10 s. O resgate automático exige um destino seguro no histórico. Teste em um mundo descartável antes de usar no Hardcore. Consulte o README para instalação e limites.' \
+            *.jar SHA256SUMS.txt
+          gh release view v1.0.0 --repo "$GITHUB_REPOSITORY" --json assets,url --jq '.url, (.assets[] | .url)'

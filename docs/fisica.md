@@ -38,7 +38,7 @@ A vida positiva é restaurada antes de cancelar a morte. Por 40 ticks o servidor
 - O resgate não avalia a intenção de criaturas próximas, explosões futuras nem todos os blocos adicionados por outros mods.
 - Um retorno manual pode restaurar menos vida ou fome. O inventário não muda. Efeitos positivos não são recriados.
 - Uma longa permanência fora do chão, uma mudança de dimensão ou uma segunda queda logo após um retorno podem impedir o resgate.
-- Os testes unitários cobrem limites, pausas, expiração, trajetórias, isolamento dos históricos e limites do impulso. O teste de servidor usa um jogador simulado, verifica o chão e uma obstrução e aplica dano de queda. O cliente gráfico e outros mods precisam de validação em um mundo de teste.
+- Os testes unitários cobrem limites, pausas, expiração, trajetórias, isolamento dos históricos e limites do impulso. O teste de servidor da 26.4 usa um jogador de Sobrevivência simulado, insere amostras de 100 e 200 ticks, verifica o chão e uma obstrução, executa o retorno manual, tenta reutilizá-lo e aplica dano fatal de queda. Também confere a proteção após o resgate. O cliente gráfico e outros mods precisam de validação em um mundo de teste.
 
 ## Verificação manual recomendada
 
