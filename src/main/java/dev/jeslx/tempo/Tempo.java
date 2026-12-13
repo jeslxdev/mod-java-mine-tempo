@@ -29,7 +29,7 @@ public final class Tempo implements ModInitializer {
     @Override public void onInitialize() {
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> memories.clear());
         ServerTickEvents.END_SERVER_TICK.register(server -> {
-            var players = server.getPlayerList().getPlayers();
+            var players = java.util.Set.copyOf(server.getPlayerList().getPlayers());
             memories.keySet().removeIf(p -> !players.contains(p));
             for (ServerPlayer player : players) {
                 if (!survival(player) || !player.isAlive()) {
@@ -60,6 +60,14 @@ public final class Tempo implements ModInitializer {
                 command.then(Commands.literal(Integer.toString(age)).executes(ctx ->
                         rewind(ctx.getSource().getPlayerOrException(), age, false) ? 1 : 0));
             }
+            command.then(Commands.literal("status").executes(ctx -> {
+                var player = ctx.getSource().getPlayerOrException();
+                var memory = memories.get(player);
+                var target = memory == null || memory.level != player.level() || !survival(player)
+                        ? null : memory.timeline.find(memory.level.getGameTime(), 5, m -> m.safe(memory.level, player));
+                message(player, target == null ? "Sem destino seguro para resgate." : "Resgate disponível agora.");
+                return target == null ? 0 : 1;
+            }));
             dispatcher.register(command);
         });
     }
