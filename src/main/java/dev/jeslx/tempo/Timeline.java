@@ -3,6 +3,7 @@ package dev.jeslx.tempo;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.function.Predicate;
+import java.util.function.Consumer;
 
 /** One player's timeline, advanced only by server ticks. */
 final class Timeline<T> {
@@ -15,6 +16,8 @@ final class Timeline<T> {
 
     // A null value marks an unsafe tick. Time must still advance while falling.
     void record(long tick, T value) {
+        if (!entries.isEmpty() && tick < entries.getLast().tick()) clear();
+        if (!entries.isEmpty() && entries.getLast().tick() == tick) entries.removeLast();
         while (!entries.isEmpty() && tick - entries.getFirst().tick() > MAX) {
             entries.removeFirst();
         }
@@ -32,6 +35,25 @@ final class Timeline<T> {
             if (age >= seconds * TPS && safeNow.test(entry.value())) return entry;
         }
         return null;
+    }
+
+    T previous(long tick) {
+        var last = entries.peekLast();
+        return last != null && last.tick() == tick - 1 ? last.value() : null;
+    }
+
+    /** Sample real positions in reverse, without drawing a line through walls or portals. */
+    void trace(long until, Consumer<T> visitor) {
+        var it = entries.descendingIterator();
+        long next = Long.MAX_VALUE;
+        while (it.hasNext()) {
+            var entry = it.next();
+            if (entry.tick() < until) break;
+            if (entry.tick() <= next) {
+                visitor.accept(entry.value());
+                next = entry.tick() - 10;
+            }
+        }
     }
 
     void clear() { entries.clear(); }

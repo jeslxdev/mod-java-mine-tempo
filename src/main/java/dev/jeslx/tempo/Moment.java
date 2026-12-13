@@ -4,21 +4,31 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Pose;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 
-record Moment(Vec3 position, float yaw, float pitch, float health, int food, float saturation, int air) {
-    static Moment capture(ServerPlayer p) {
-        if (!p.onGround() || p.isPassenger() || p.isSleeping() || p.isOnFire()
-                || p.isInWater() || p.isInLava() || p.getHealth() <= 0) return null;
+record Moment(Vec3 position, float yaw, float pitch, float health, int food, float saturation, int air,
+              boolean grounded, Motion motion, boolean wither, boolean poison) {
+    static Moment capture(ServerPlayer p, Moment previous) {
+        boolean stable = p.onGround() && !p.isPassenger() && !p.isSleeping() && !p.isOnFire()
+                && !p.isInWater() && !p.isInLava() && p.getHealth() > 0;
+        var motion = stable && previous != null && previous.grounded
+                ? Motion.between(p.getX() - previous.position.x, p.getZ() - previous.position.z)
+                : Motion.STOP;
         var food = p.getFoodData();
         return new Moment(p.position(), p.getYRot(), p.getXRot(), p.getHealth(),
-                food.getFoodLevel(), food.getSaturationLevel(), p.getAirSupply());
+                food.getFoodLevel(), food.getSaturationLevel(), p.getAirSupply(), stable, motion,
+                p.hasEffect(MobEffects.WITHER), p.hasEffect(MobEffects.POISON));
     }
 
     boolean safe(ServerLevel level, ServerPlayer player) {
-        var box = player.getDimensions(Pose.STANDING).makeBoundingBox(position);
+        return grounded && safeAt(level, player, position);
+    }
+
+    private static boolean safeAt(ServerLevel level, ServerPlayer player, Vec3 point) {
+        var box = player.getDimensions(Pose.STANDING).makeBoundingBox(point);
         var low = BlockPos.containing(box.minX, box.minY - .06, box.minZ);
         var high = BlockPos.containing(box.maxX, box.maxY, box.maxZ);
         if (!level.getWorldBorder().isWithinBounds(low) || !level.getWorldBorder().isWithinBounds(high)
@@ -40,13 +50,22 @@ record Moment(Vec3 position, float yaw, float pitch, float health, int food, flo
                 || state.is(Blocks.END_PORTAL) || state.is(Blocks.END_GATEWAY);
     }
 
-    void restore(ServerPlayer player) {
+    void restore(ServerPlayer player, boolean rescue) {
+        var level = (ServerLevel) player.level();
+        // Keep walking momentum only if the next two projected positions also have support.
+        boolean clear = !rescue && motion != Motion.STOP
+                && safeAt(level, player, position.add(motion.x(), 0, motion.z()))
+                && safeAt(level, player, position.add(2 * motion.x(), 0, 2 * motion.z()));
+        var velocity = motion.resume(rescue, clear);
         player.stopRiding();
         player.stopUsingItem();
         player.connection.teleport(position.x, position.y, position.z, yaw, pitch);
-        player.setDeltaMovement(Vec3.ZERO);
+        player.setDeltaMovement(velocity.x(), 0, velocity.z());
         player.connection.send(new net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket(player));
-        player.fallDistance = 0;
+        player.resetFallDistance();
+        player.setOnGround(true);
+        if (!wither) player.removeEffect(MobEffects.WITHER);
+        if (!poison) player.removeEffect(MobEffects.POISON);
         player.clearFire();
         player.setTicksFrozen(0);
         player.setHealth(Math.min(health, player.getMaxHealth()));

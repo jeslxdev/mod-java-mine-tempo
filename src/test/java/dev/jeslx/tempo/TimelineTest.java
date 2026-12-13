@@ -41,4 +41,33 @@ class TimelineTest {
         assertNull(line.find(100, 5, x -> true));
         assertEquals(2, other.find(100, 5, x -> true).value());
     }
+
+    @Test void freezeAndClockReset() {
+        for (int i = 0; i < 300; i++) line.record(12, i);
+        assertNull(line.find(12, 5, x -> true));
+        assertEquals(299, line.previous(13));
+        assertNull(line.previous(14));
+        line.record(1, 9);
+        assertEquals(9, line.find(112, 5, x -> true).value());
+    }
+
+    @Test void reverseTraceUsesActualSamples() {
+        for (int i = 0; i <= 200; i++) line.record(i, i);
+        var trace = new java.util.ArrayList<Integer>();
+        line.trace(100, trace::add);
+        assertEquals(11, trace.size());
+        assertEquals(200, trace.getFirst());
+        assertEquals(100, trace.getLast());
+    }
+
+    @Test void motionIsBoundedAndCannotPushARescuedPlayer() {
+        Motion walk = Motion.between(.15, 0);
+        assertEquals(.15, walk.resume(false, true).x(), .00001);
+        assertEquals(Motion.STOP, walk.resume(true, true));
+        assertEquals(Motion.STOP, walk.resume(false, false));
+        assertEquals(Motion.STOP, Motion.between(8, -3));
+        assertEquals(Motion.STOP, Motion.between(Double.NaN, 0));
+        Motion diagonal = Motion.between(.4, .3);
+        assertEquals(.32, Math.hypot(diagonal.x(), diagonal.z()), .00001);
+    }
 }

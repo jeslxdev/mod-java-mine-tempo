@@ -71,7 +71,7 @@ public final class Tempo implements ModInitializer {
             memory = new Memory(level);
             memories.put(player, memory);
         }
-        memory.timeline.record(tick, Moment.capture(player));
+        memory.timeline.record(tick, Moment.capture(player, memory.timeline.previous(tick)));
     }
 
     private static boolean survival(ServerPlayer player) {
@@ -88,15 +88,19 @@ public final class Tempo implements ModInitializer {
         var target = memory == null || memory.level != player.level() ? null
                 : memory.timeline.find(now, seconds, m -> m.safe(memory.level, player));
         if (target == null || player.isSleeping()) {
-            if (!fatal) message(player, "Sem ponto seguro de " + seconds + " a 10 s atrás. Aguarde em terra firme.");
+            if (!fatal) message(player, "Sem destino seguro. Fique em terra firme por " + seconds + " s.");
             return false;
         }
 
         var from = player.position();
         var moment = target.value();
+        memory.timeline.trace(target.tick(), point -> {
+            var pos = point.position();
+            memory.level.sendParticles(ParticleTypes.END_ROD, pos.x, pos.y + .7, pos.z, 2, .06, .12, .06, .005);
+        });
         memory.timeline.clear();
         memory.protectedUntil = now + 2 * Timeline.TPS;
-        moment.restore(player);
+        moment.restore(player, fatal);
         effect(memory.level, from);
         effect(memory.level, moment.position());
         String elapsed = String.format(java.util.Locale.ROOT, "%.2f", (now - target.tick()) / 20.0)
