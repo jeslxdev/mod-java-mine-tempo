@@ -4,6 +4,8 @@ Volte à sua posição de **5 a 10 segundos atrás** em Sobrevivência ou Hardco
 
 [Ver o teste com o Creeper e o ponto marcado](https://github.com/jeslxdev/mod-java-mine-tempo/releases/download/v1.1.0/Tempo-Ambiente.mp4)
 
+[Resgate automático](https://github.com/jeslxdev/mod-java-mine-tempo/releases/download/v1.1.0/Tempo-01-Resgate.mp4) · [Queda da ponte](https://github.com/jeslxdev/mod-java-mine-tempo/releases/download/v1.1.0/Tempo-02-Queda.mp4) · [Ponto de retorno](https://github.com/jeslxdev/mod-java-mine-tempo/releases/download/v1.1.0/Tempo-03-Ponto.mp4)
+
 > **Hardcore continua tendo morte permanente.** Sem um ponto seguro no intervalo, a morte acontece normalmente. Teste primeiro em um mundo descartável e faça backup do seu mundo.
 
 ## Instalação
@@ -72,5 +74,7 @@ O JAR de instalação fica em `build/libs/tempo-1.1.0+26.4.jar`. Troque o valor 
 Para executar também o teste de servidor da 26.4, leia a [EULA do Minecraft](https://www.minecraft.net/eula) e, somente se aceitar, acrescente `-PserverTests`. A opção configura o aceite da EULA para o servidor de testes do Fabric.
 
 Para o teste com cliente gráfico, use um ambiente de teste descartável com suporte gráfico e aceite a mesma EULA antes de executar `gradle runClientGameTest -Pmc=1.21.11 -PclientTests`. Defina `GITHUB_WORKSPACE` para o diretório do projeto e crie a pasta `frames`. O código de teste e a gravação ficam fora do JAR distribuído.
+
+Para gerar novamente os três clipes de demonstração, execute manualmente [a série de testes gráficos](https://github.com/jeslxdev/mod-java-mine-tempo/actions/workflows/series.yml) em `master`. O fluxo disponibiliza os MP4 como artefato de teste e preserva as versões publicadas.
 
 Consulte [as execuções do CI](https://github.com/jeslxdev/mod-java-mine-tempo/actions/workflows/build.yml) para conferir os resultados de cada versão.

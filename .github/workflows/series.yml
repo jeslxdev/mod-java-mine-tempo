@@ -1,0 +1,93 @@
+name: Tempo • Gravar três cenários
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  gravar:
+    strategy:
+      fail-fast: false
+      matrix:
+        cena: [resgate, queda, ponto]
+    env:
+      TEMPO_SCENE: ${{ matrix.cena }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '25'
+      - uses: gradle/actions/setup-gradle@v5
+        with:
+          gradle-version: '9.8.0'
+      - name: Preparar captura
+        run: |
+          mkdir -p frames
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends xvfb xauth libgl1-mesa-dri libglx-mesa0 ffmpeg fonts-dejavu-core
+      - name: Minecraft com Fabric
+        env:
+          LIBGL_ALWAYS_SOFTWARE: '1'
+          ALSOFT_DRIVERS: 'null'
+        run: xvfb-run -a -s "-screen 0 1280x720x24" gradle --no-daemon runClientGameTest -Pmc=1.21.11 -PclientTests --console=plain
+      - name: Conferir imagens
+        if: always()
+        run: |
+          ls frames | wc -l
+          for n in 0014 0042 0088 0113 0126 0139 0158 0178 0208 0230 0260 0290; do
+            if test -f frames/tempo$n.png; then
+              echo "PREVIEW$n $(ffmpeg -loglevel error -i frames/tempo$n.png -vf scale=420:-2 -f mjpeg -q:v 5 - | base64 -w0)"
+            fi
+          done
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: capturas-${{ matrix.cena }}
+          path: frames
+          retention-days: 2
+          compression-level: 0
+          if-no-files-found: error
+  filmes:
+    needs: gravar
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v7
+        with:
+          name: capturas-resgate
+          path: resgate
+      - uses: actions/download-artifact@v7
+        with:
+          name: capturas-queda
+          path: queda
+      - uses: actions/download-artifact@v7
+        with:
+          name: capturas-ponto
+          path: ponto
+      - name: Montagem, música e conferência
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends ffmpeg fonts-dejavu-core python3-numpy
+          for nome in resgate queda ponto; do
+            /usr/bin/python3 video/series.py "$nome"
+          done
+          idx=0
+          for movie in Tempo-*.mp4; do
+            echo "$movie"
+            ffmpeg -v error -xerror -i "$movie" -f null -
+            ffprobe -v error -show_entries stream=codec_name,duration,width,height,nb_frames "$movie"
+            ffmpeg -nostats -i "$movie" -vn -af volumedetect -f null - 2>&1 | grep volume
+            for t in 1 5 7 9 13 15; do
+              idx=$((idx+1))
+              echo "PREVIEW$idx $(ffmpeg -loglevel error -ss $t -i "$movie" -frames:v 1 -vf scale=520:-2 -f mjpeg -q:v 4 - | base64 -w0)"
+            done
+          done
+      - uses: actions/upload-artifact@v6
+        with:
+          name: Serie-Tempo
+          path: Tempo-*.mp4
+          if-no-files-found: error

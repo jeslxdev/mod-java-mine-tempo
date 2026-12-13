@@ -25,6 +25,10 @@ public class Demo implements FabricClientGameTest {
     private final Path dir = Path.of(System.getenv("GITHUB_WORKSPACE"), "frames");
 
     @Override public void runTest(ClientGameTestContext context) {
+        if (System.getenv("TEMPO_SCENE") != null) {
+            new SeriesDemo().runTest(context);
+            return;
+        }
         c = context;
         try (var world = c.worldBuilder().create()) {
             server = world.getServer();
