@@ -1,0 +1,111 @@
+package dev.jeslx.tempo;
+
+import net.fabricmc.api.ModInitializer;
+import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
+import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.minecraft.commands.Commands;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.damagesource.DamageTypes;
+import net.minecraft.world.phys.Vec3;
+
+import java.util.IdentityHashMap;
+import java.util.Map;
+
+public final class Tempo implements ModInitializer {
+    private final Map<ServerPlayer, Memory> memories = new IdentityHashMap<>();
+
+    private static final class Memory {
+        final ServerLevel level;
+        final Timeline<Moment> timeline = new Timeline<>();
+        long protectedUntil = Long.MIN_VALUE;
+        Memory(ServerLevel level) { this.level = level; }
+    }
+
+    @Override public void onInitialize() {
+        ServerLifecycleEvents.SERVER_STOPPED.register(server -> memories.clear());
+        ServerTickEvents.END_SERVER_TICK.register(server -> {
+            var players = server.getPlayerList().getPlayers();
+            memories.keySet().removeIf(p -> !players.contains(p));
+            for (ServerPlayer player : players) {
+                if (!survival(player) || !player.isAlive()) {
+                    memories.remove(player);
+                    continue;
+                }
+                var level = (ServerLevel) player.level();
+                var memory = memories.get(player);
+                if (memory == null || memory.level != level) {
+                    memory = new Memory(level);
+                    memories.put(player, memory);
+                }
+                memory.timeline.record(level.getGameTime(), Moment.capture(player));
+            }
+        });
+
+        ServerLivingEntityEvents.ALLOW_DEATH.register((entity, source, amount) -> {
+            if (!(entity instanceof ServerPlayer player) || source.is(DamageTypes.GENERIC_KILL)) return true;
+            // Health is already zero here. Cancel death only after a successful rescue.
+            return !rewind(player, 5, true);
+        });
+        ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> {
+            if (!(entity instanceof ServerPlayer player) || source.is(DamageTypes.GENERIC_KILL)) return true;
+            var memory = memories.get(player);
+            return memory == null || memory.level != player.level()
+                    || memory.level.getGameTime() >= memory.protectedUntil;
+        });
+
+        CommandRegistrationCallback.EVENT.register((dispatcher, registries, environment) -> {
+            var command = Commands.literal("voltar").executes(ctx ->
+                    rewind(ctx.getSource().getPlayerOrException(), 5, false) ? 1 : 0);
+            for (int seconds = 5; seconds <= 10; seconds++) {
+                final int age = seconds;
+                command.then(Commands.literal(Integer.toString(age)).executes(ctx ->
+                        rewind(ctx.getSource().getPlayerOrException(), age, false) ? 1 : 0));
+            }
+            dispatcher.register(command);
+        });
+    }
+
+    private static boolean survival(ServerPlayer player) {
+        return !player.isCreative() && !player.isSpectator();
+    }
+
+    private boolean rewind(ServerPlayer player, int seconds, boolean fatal) {
+        if (!survival(player) || player.isRemoved() || (!fatal && !player.isAlive())) {
+            if (!fatal) message(player, "Tempo indisponível neste modo de jogo.");
+            return false;
+        }
+        var memory = memories.get(player);
+        long now = player.level().getGameTime();
+        var target = memory == null || memory.level != player.level() ? null
+                : memory.timeline.find(now, seconds, m -> m.safe(memory.level, player));
+        if (target == null || player.isSleeping()) {
+            if (!fatal) message(player, "Sem ponto seguro de " + seconds + " a 10 s atrás. Aguarde em terra firme.");
+            return false;
+        }
+
+        var from = player.position();
+        var moment = target.value();
+        memory.timeline.clear();
+        memory.protectedUntil = now + 2 * Timeline.TPS;
+        moment.restore(player);
+        effect(memory.level, from);
+        effect(memory.level, moment.position());
+        String elapsed = String.format(java.util.Locale.ROOT, "%.2f", (now - target.tick()) / 20.0)
+                .replaceAll("\\.00$", "").replace('.', ',');
+        message(player, (fatal ? "Resgate automático" : "Retorno") + " • " + elapsed + " s  |  Proteção por 2 s");
+        return true;
+    }
+
+    private static void effect(ServerLevel level, Vec3 pos) {
+        level.sendParticles(ParticleTypes.REVERSE_PORTAL, pos.x, pos.y + 1, pos.z, 48, .32, .65, .32, .04);
+    }
+
+    private static void message(ServerPlayer player, String text) {
+        player.displayClientMessage(Component.literal("§b" + text), true);
+    }
+}
