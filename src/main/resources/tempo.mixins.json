@@ -1,0 +1,12 @@
+{
+  "required": true,
+  "package": "dev.jeslx.tempo.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "ExplosionMixin",
+    "EditMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

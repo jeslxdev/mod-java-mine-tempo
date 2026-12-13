@@ -4,7 +4,19 @@
 
 O servidor mantém uma história independente por jogador. A cada tick ele registra posição, rotação, estado de apoio, movimento horizontal estimado, vida, fome, saturação, ar e presença de veneno e Wither. O cliente só pede o intervalo. As coordenadas e a autorização para cancelar a morte vêm do servidor.
 
-O mundo continua avançando. Um bloco quebrado durante os cinco segundos continua quebrado. Isso impede que a volta recrie um item já jogado no chão ou reverta as ações de outra pessoa. Também significa que um ponto antes seguro pode ter deixado de existir.
+## Diário das explosões
+
+O servidor intercepta o processamento de cada bloco que a explosão atinge. Guarda o estado anterior de materiais simples, a posição, o tick, os jogadores de Sobrevivência próximos e os itens que o próprio jogo teria soltado. Só entram no diário blocos que viraram ar. A lista é limitada a 4.096 posições pendentes por dimensão. Ao atingir o limite, os demais blocos seguem o comportamento normal.
+
+A posição do jogador precisa ser válida no presente. Após o teleporte, o servidor tenta fechar os buracos registrados **depois** do instante de destino e a até 12 blocos do jogador no momento da destruição. Se o dano fatal disparar o resgate antes que a explosão processe os blocos, a fonte direta identifica a explosão e permite concluir a reconstrução no fim do tick.
+
+O primeiro retorno bem-sucedido consome o registro e os itens correspondentes. Uma alteração posterior do espaço invalida o registro mesmo que o local volte a ficar vazio. O servidor preserva áreas ocupadas por seres vivos, fora da borda ou descarregadas. Ao expirar a janela, o jogo libera os itens pendentes. O diário fica em memória. O mod tenta liberar os itens ao descarregar a região e ao desligar normalmente. Uma falha abrupta do servidor pode perder itens pendentes.
+
+Não há cópia completa do mundo. Construções e mineração dos jogadores, entidades, inventários, líquidos, plantas e mudanças indiretas causadas por atualizações de vizinhos não são desfeitos. O diário de explosões vale para todos os modos de sobrevivência e é compartilhado entre jogadores na mesma dimensão.
+
+## Ponto persistente
+
+A tecla V usa um registro separado em `tempo/points/<UUID>.txt` dentro do mundo. O arquivo guarda dimensão, posição, rotação e prazo da recarga, com gravação temporária e substituição atômica. O relógio do servidor mede 300.000 milissegundos reais, inclusive durante desconexão. O retorno pode carregar os chunks do destino na mesma dimensão. A validação do espaço e do apoio ocorre antes da cobrança. O atalho de marcação preserva o prazo anterior.
 
 ## Relógio e memória
 

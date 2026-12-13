@@ -26,11 +26,52 @@ jobs:
       - uses: actions/upload-artifact@v6
         with:
           name: Tempo-${{ matrix.minecraft }}
-          path: build/libs/tempo-1.0.0+${{ matrix.minecraft }}.jar
+          path: build/libs/tempo-1.1.0+${{ matrix.minecraft }}.jar
+          if-no-files-found: error
+  gravar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '25'
+      - uses: gradle/actions/setup-gradle@v5
+        with:
+          gradle-version: '9.8.0'
+      - name: Preparar captura
+        run: |
+          mkdir -p frames
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends xvfb xauth libgl1-mesa-dri libglx-mesa0 ffmpeg fonts-dejavu-core
+      - name: Minecraft com Fabric
+        env:
+          LIBGL_ALWAYS_SOFTWARE: '1'
+          ALSOFT_DRIVERS: 'null'
+        run: xvfb-run -a -s "-screen 0 1280x720x24" gradle --no-daemon runClientGameTest -Pmc=1.21.11 -PclientTests --console=plain
+      - name: Conferir imagens
+        if: always()
+        run: |
+          ls frames | wc -l
+          for n in 0020 0115 0148 0190 0260 0290 0360; do
+            if test -f frames/tempo$n.png; then
+              echo "PREVIEW$n $(ffmpeg -loglevel error -i frames/tempo$n.png -vf scale=420:-2 -f mjpeg -q:v 5 - | base64 -w0)"
+            fi
+          done
+      - name: Codificar e verificar vídeo
+        run: |
+          python3 video/render.py
+          ffmpeg -v error -xerror -i Tempo-Ambiente.mp4 -f null -
+          ffprobe -v error -show_entries stream=duration,width,height,nb_frames Tempo-Ambiente.mp4
+      - uses: actions/upload-artifact@v6
+        with:
+          name: Tempo-video
+          path: Tempo-Ambiente.mp4
           if-no-files-found: error
   release:
-    needs: build
-    if: github.event_name == 'push' && startsWith(github.event.head_commit.message, 'Release v1.0.0 ')
+    needs: [build, gravar]
+    if: github.event_name == 'push' && startsWith(github.event.head_commit.message, 'Release v1.1.0 ')
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -52,10 +93,13 @@ jobs:
             unzip -p "$jar" fabric.mod.json | jq -e '.id == "tempo"'
             unzip -Z1 "$jar" | grep -Fx 'dev/jeslx/tempo/Tempo.class'
             unzip -Z1 "$jar" | grep -Fx 'dev/jeslx/tempo/TempoClient.class'
+            unzip -Z1 "$jar" | grep -Fx 'tempo.mixins.json'
+            unzip -Z1 "$jar" | grep -Fx 'dev/jeslx/tempo/mixin/ExplosionMixin.class'
           done
-          sha256sum *.jar > SHA256SUMS.txt
-          gh release create v1.0.0 --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --title 'Tempo 1.0.0 • Fabric' \
-            --notes 'Escolha o JAR correspondente à versão exata do seu Minecraft Java. Requer Fabric Loader 0.20.1+ e Fabric API. R volta 5 s e Agachar + R volta 10 s. O resgate automático exige um destino seguro no histórico. Teste em um mundo descartável antes de usar no Hardcore. Consulte o README para instalação e limites.' \
-            *.jar SHA256SUMS.txt
-          gh release view v1.0.0 --repo "$GITHUB_REPOSITORY" --json assets,url --jq '.url, (.assets[] | .url)'
+          test -s Tempo-Ambiente.mp4
+          sha256sum *.jar *.mp4 > SHA256SUMS.txt
+          gh release create v1.1.0 --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title 'Tempo 1.1.0 • Fabric' \
+            --notes 'R volta 5 s e Agachar + R volta 10 s. A volta tenta fechar crateras de explosões próximas, preservando construções e inventários. Agachar + V marca um ponto e V volta a ele na mesma dimensão, com 5 minutos de recarga. Use /voltar ponto status para consultar. Escolha apenas o JAR da versão exata do jogo, instale Fabric Loader 0.20.1+ e Fabric API. Faça backup e teste em mundo descartável antes de usar no Hardcore. Limites no README.' \
+            *.jar Tempo-Ambiente.mp4 SHA256SUMS.txt
+          gh release view v1.1.0 --repo "$GITHUB_REPOSITORY" --json assets,url --jq '.url, (.assets[] | .url)'

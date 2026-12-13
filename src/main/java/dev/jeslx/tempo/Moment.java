@@ -27,7 +27,7 @@ record Moment(Vec3 position, float yaw, float pitch, float health, int food, flo
         return grounded && safeAt(level, player, position);
     }
 
-    private static boolean safeAt(ServerLevel level, ServerPlayer player, Vec3 point) {
+    static boolean safeAt(ServerLevel level, ServerPlayer player, Vec3 point) {
         var box = player.getDimensions(Pose.STANDING).makeBoundingBox(point);
         var low = BlockPos.containing(box.minX, box.minY - .06, box.minZ);
         var high = BlockPos.containing(box.maxX, box.maxY, box.maxZ);
@@ -57,13 +57,7 @@ record Moment(Vec3 position, float yaw, float pitch, float health, int food, flo
                 && safeAt(level, player, position.add(motion.x(), 0, motion.z()))
                 && safeAt(level, player, position.add(2 * motion.x(), 0, 2 * motion.z()));
         var velocity = motion.resume(rescue, clear);
-        player.stopRiding();
-        player.stopUsingItem();
-        player.connection.teleport(position.x, position.y, position.z, yaw, pitch);
-        player.setDeltaMovement(velocity.x(), 0, velocity.z());
-        player.connection.send(new net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket(player));
-        player.resetFallDistance();
-        player.setOnGround(true);
+        move(player, position, yaw, pitch, new Vec3(velocity.x(), 0, velocity.z()));
         if (!wither) player.removeEffect(MobEffects.WITHER);
         if (!poison) player.removeEffect(MobEffects.POISON);
         player.clearFire();
@@ -72,5 +66,15 @@ record Moment(Vec3 position, float yaw, float pitch, float health, int food, flo
         player.getFoodData().setFoodLevel(food);
         player.getFoodData().setSaturation(saturation);
         player.setAirSupply(Math.min(air, player.getMaxAirSupply()));
+    }
+
+    static void move(ServerPlayer player, Vec3 position, float yaw, float pitch, Vec3 speed) {
+        player.stopRiding();
+        player.stopUsingItem();
+        player.connection.teleport(position.x, position.y, position.z, yaw, pitch);
+        player.setDeltaMovement(speed);
+        player.connection.send(new net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket(player));
+        player.resetFallDistance();
+        player.setOnGround(true);
     }
 }

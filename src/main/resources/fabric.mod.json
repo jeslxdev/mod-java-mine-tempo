@@ -3,12 +3,13 @@
   "id": "tempo",
   "version": "${version}",
   "name": "Tempo",
-  "description": "Volte de cinco a dez segundos na sua própria linha do tempo.",
+  "description": "Reverta de 5 a 10 segundos, recupere o terreno de explosões próximas e marque um ponto de retorno.",
   "environment": "*",
   "entrypoints": {
     "main": ["dev.jeslx.tempo.Tempo"],
     "client": ["dev.jeslx.tempo.TempoClient"]
   },
+  "mixins": ["tempo.mixins.json"],
   "depends": {
     "fabricloader": ">=0.20.1",
     "fabric-api": ">=${api}",

@@ -1,3 +1,4 @@
 {
-  "key.tempo.rewind": "Rewind 5s (sneak for 10s)"
+  "key.tempo.rewind": "Rewind 5s (sneak for 10s)",
+  "key.tempo.point": "Return to waypoint (sneak to set)"
 }
