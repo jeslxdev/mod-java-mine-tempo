@@ -1,7 +1,7 @@
 name: Compilar Tempo
 on:
   push:
-    branches: [master]
+    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read

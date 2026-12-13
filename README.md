@@ -75,6 +75,6 @@ Para executar também o teste de servidor da 26.4, leia a [EULA do Minecraft](ht
 
 Para o teste com cliente gráfico, use um ambiente de teste descartável com suporte gráfico e aceite a mesma EULA antes de executar `gradle runClientGameTest -Pmc=1.21.11 -PclientTests`. Defina `GITHUB_WORKSPACE` para o diretório do projeto e crie a pasta `frames`. O código de teste e a gravação ficam fora do JAR distribuído.
 
-Para gerar novamente os três clipes de demonstração, execute manualmente [a série de testes gráficos](https://github.com/jeslxdev/mod-java-mine-tempo/actions/workflows/series.yml) em `master`. O fluxo disponibiliza os MP4 como artefato de teste e preserva as versões publicadas.
+Para gerar novamente os três clipes de demonstração, execute manualmente [a série de testes gráficos](https://github.com/jeslxdev/mod-java-mine-tempo/actions/workflows/series.yml) em `main`. O fluxo disponibiliza os MP4 como artefato de teste e preserva as versões publicadas.
 
 Consulte [as execuções do CI](https://github.com/jeslxdev/mod-java-mine-tempo/actions/workflows/build.yml) para conferir os resultados de cada versão.
