@@ -23,7 +23,7 @@ def legacy = mc.startsWith('1.')
 def javaLevel = legacy ? 21 : 25
 apply plugin: (legacy ? 'net.fabricmc.fabric-loom-remap' : 'net.fabricmc.fabric-loom')
 group = 'dev.jeslx'
-version = "1.0.0+${mc}"
+version = "1.1.0+${mc}"
 repositories { mavenCentral() }
 dependencies {
     minecraft "com.mojang:minecraft:${mc}"
@@ -51,6 +51,8 @@ test {
 def keys = !legacy ? 'modern' : (mc == '1.21.1' ? 'classic' : 'legacy')
 sourceSets.main.java.srcDir("src/${keys}/java")
 
+if (keys != 'classic') sourceSets.main.java.srcDir("src/recent/java")
+
 if (mc == '26.4' && providers.gradleProperty('serverTests').isPresent()) {
     fabricApi {
         configureTests {
@@ -59,19 +61,6 @@ if (mc == '26.4' && providers.gradleProperty('serverTests').isPresent()) {
             enableGameTests = true
             enableClientGameTests = false
             eula = true
-        }
-    }
-}
-
-tasks.register('tempoMappings') {
-    doLast {
-        def cp = sourceSets.main.compileClasspath.asPath
-        ['world.level.block.state.BlockBehaviour$BlockStateBase','world.level.block.state.BlockBehaviour','world.level.Explosion','world.level.block.Block','server.level.ServerLevel','world.level.Level','world.entity.Entity','world.level.chunk.LevelChunk'].each { n ->
-            def proc = new ProcessBuilder('javap','-classpath',cp,'net.minecraft.'+n).redirectErrorStream(true).start()
-            proc.inputStream.eachLine { l ->
-                if (l =~ /onExplosionHit|popResource\(|getDirectSourceEntity|dimension\(|setBlockState\(|getTags\(|addTag\(|removeTag\(|getGameTime|setBlock\(|getEntitiesOfClass|isUnobstructed|DirectSource|directSource|^Error:/) println n+' '+l
-            }
-            assert proc.waitFor()==0
         }
     }
 }

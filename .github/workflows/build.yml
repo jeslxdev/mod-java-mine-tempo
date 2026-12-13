@@ -22,4 +22,4 @@ jobs:
       - uses: gradle/actions/setup-gradle@v5
         with:
           gradle-version: '9.8.0'
-      - run: gradle --no-daemon tempoMappings -Pmc=${{ matrix.minecraft }} --console=plain
+      - run: gradle --no-daemon build -Pmc=${{ matrix.minecraft }} -PserverTests --console=plain

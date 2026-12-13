@@ -27,6 +27,7 @@ public final class Tempo implements ModInitializer {
     }
 
     @Override public void onInitialize() {
+        Terrain.init();
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> memories.clear());
         ServerTickEvents.END_SERVER_TICK.register(server -> {
             var players = java.util.Set.copyOf(server.getPlayerList().getPlayers());
@@ -43,7 +44,10 @@ public final class Tempo implements ModInitializer {
         ServerLivingEntityEvents.ALLOW_DEATH.register((entity, source, amount) -> {
             if (!(entity instanceof ServerPlayer player) || source.is(DamageTypes.GENERIC_KILL)) return true;
             // Health is already zero here. Cancel death only after a successful rescue.
-            return !rewind(player, 5, true);
+            if (!rewind(player, 5, true)) return true;
+            if (source.is(net.minecraft.tags.DamageTypeTags.IS_EXPLOSION))
+                Terrain.rescued((ServerLevel) player.level(), source.getDirectEntity());
+            return false;
         });
         ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> {
             if (!(entity instanceof ServerPlayer player) || source.is(DamageTypes.GENERIC_KILL)) return true;
@@ -68,6 +72,12 @@ public final class Tempo implements ModInitializer {
                 message(player, target == null ? "Sem destino seguro para resgate." : "Resgate disponível agora.");
                 return target == null ? 0 : 1;
             }));
+            command.then(Commands.literal("marcar").executes(ctx ->
+                    Waypoint.use(ctx.getSource().getPlayerOrException(), "marcar", System.currentTimeMillis())));
+            command.then(Commands.literal("ponto").executes(ctx ->
+                    Waypoint.use(ctx.getSource().getPlayerOrException(), "ponto", System.currentTimeMillis()))
+                    .then(Commands.literal("status").executes(ctx ->
+                            Waypoint.use(ctx.getSource().getPlayerOrException(), "status", System.currentTimeMillis()))));
             dispatcher.register(command);
         });
     }
@@ -109,19 +119,23 @@ public final class Tempo implements ModInitializer {
         memory.timeline.clear();
         memory.protectedUntil = now + 2 * Timeline.TPS;
         moment.restore(player, fatal);
+        int blocks = Terrain.rewind(memory.level, player, target.tick());
         effect(memory.level, from);
         effect(memory.level, moment.position());
         String elapsed = String.format(java.util.Locale.ROOT, "%.2f", (now - target.tick()) / 20.0)
                 .replaceAll("\\.00$", "").replace('.', ',');
-        message(player, (fatal ? "Resgate automático" : "Retorno") + " • " + elapsed + " s  |  Proteção por 2 s");
+        message(player, (fatal ? "Resgate automático" : "Retorno") + " • " + elapsed + " s  |  Proteção por 2 s"
+                + (blocks > 0 ? "  |  Blocos restaurados: " + blocks : ""));
         return true;
     }
 
-    private static void effect(ServerLevel level, Vec3 pos) {
+    static void forget(ServerPlayer player) { memories.remove(player); }
+
+    static void effect(ServerLevel level, Vec3 pos) {
         level.sendParticles(ParticleTypes.REVERSE_PORTAL, pos.x, pos.y + 1, pos.z, 48, .32, .65, .32, .04);
     }
 
-    private static void message(ServerPlayer player, String text) {
+    static void message(ServerPlayer player, String text) {
         player.connection.send(new net.minecraft.network.protocol.game.ClientboundSetActionBarTextPacket(
                 Component.literal(text).withStyle(net.minecraft.ChatFormatting.AQUA)));
     }
