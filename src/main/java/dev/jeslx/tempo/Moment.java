@@ -45,7 +45,7 @@ record Moment(Vec3 position, float yaw, float pitch, float health, int food, flo
         player.stopUsingItem();
         player.connection.teleport(position.x, position.y, position.z, yaw, pitch);
         player.setDeltaMovement(Vec3.ZERO);
-        player.hurtMarked = true;
+        player.connection.send(new net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket(player));
         player.fallDistance = 0;
         player.clearFire();
         player.setTicksFrozen(0);

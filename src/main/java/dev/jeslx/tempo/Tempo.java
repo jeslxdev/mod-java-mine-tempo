@@ -17,7 +17,7 @@ import java.util.IdentityHashMap;
 import java.util.Map;
 
 public final class Tempo implements ModInitializer {
-    private final Map<ServerPlayer, Memory> memories = new IdentityHashMap<>();
+    private static final Map<ServerPlayer, Memory> memories = new IdentityHashMap<>();
 
     private static final class Memory {
         final ServerLevel level;
@@ -36,13 +36,7 @@ public final class Tempo implements ModInitializer {
                     memories.remove(player);
                     continue;
                 }
-                var level = (ServerLevel) player.level();
-                var memory = memories.get(player);
-                if (memory == null || memory.level != level) {
-                    memory = new Memory(level);
-                    memories.put(player, memory);
-                }
-                memory.timeline.record(level.getGameTime(), Moment.capture(player));
+                record(player, player.level().getGameTime());
             }
         });
 
@@ -68,6 +62,16 @@ public final class Tempo implements ModInitializer {
             }
             dispatcher.register(command);
         });
+    }
+
+    static void record(ServerPlayer player, long tick) {
+        var level = (ServerLevel) player.level();
+        var memory = memories.get(player);
+        if (memory == null || memory.level != level) {
+            memory = new Memory(level);
+            memories.put(player, memory);
+        }
+        memory.timeline.record(tick, Moment.capture(player));
     }
 
     private static boolean survival(ServerPlayer player) {
@@ -106,6 +110,7 @@ public final class Tempo implements ModInitializer {
     }
 
     private static void message(ServerPlayer player, String text) {
-        player.displayClientMessage(Component.literal("§b" + text), true);
+        player.connection.send(new net.minecraft.network.protocol.game.ClientboundSetActionBarTextPacket(
+                Component.literal(text).withStyle(net.minecraft.ChatFormatting.AQUA)));
     }
 }
