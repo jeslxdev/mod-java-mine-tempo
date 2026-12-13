@@ -56,7 +56,7 @@ public final class Terrain {
             if (journal == null) return;
             var cp = chunk.getPos();
             for (var c : List.copyOf(journal.pending.values())) {
-                if (cp.equals(new net.minecraft.world.level.ChunkPos(c.pos)))
+                if (cp.equals(new net.minecraft.world.level.ChunkPos(c.pos.getX() >> 4, c.pos.getZ() >> 4)))
                     journal.release(level, c);
             }
         });
