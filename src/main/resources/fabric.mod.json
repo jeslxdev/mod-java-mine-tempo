@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "id": "tempo",
+  "version": "${version}",
+  "name": "Tempo",
+  "description": "Volte de cinco a dez segundos na sua própria linha do tempo.",
+  "environment": "*",
+  "entrypoints": {
+    "main": ["dev.jeslx.tempo.Tempo"],
+    "client": ["dev.jeslx.tempo.TempoClient"]
+  },
+  "depends": {
+    "fabricloader": ">=0.20.1",
+    "fabric-api": ">=${api}",
+    "minecraft": "=${mc}",
+    "java": ">=${javaLevel}"
+  }
+}
