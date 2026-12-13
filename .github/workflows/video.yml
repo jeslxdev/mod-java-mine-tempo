@@ -1,7 +1,5 @@
 name: Gravar demonstração do Tempo
 on:
-  push:
-    branches: [demo/tempo-video]
   workflow_dispatch:
 permissions:
   contents: read

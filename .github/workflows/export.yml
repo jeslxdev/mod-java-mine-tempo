@@ -1,0 +1,50 @@
+name: Publicar vídeo do Tempo
+on:
+  push:
+    branches: [demo/tempo-video]
+    paths: ['video/render.py', '.github/workflows/export.yml']
+permissions:
+  actions: read
+  contents: read
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v7
+        with:
+          name: frames
+          path: frames
+          run-id: 49112441056
+          github-token: ${{ github.token }}
+      - name: Legendas, teclas e codificação
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends ffmpeg fonts-dejavu-core
+          python3 video/render.py
+          ffprobe -v error -select_streams v:0 -show_entries stream=codec_name,width,height,nb_frames,duration -of default=nw=1 Tempo-demo.mp4
+          ffmpeg -v error -xerror -i Tempo-demo.mp4 -f null -
+          for t in 01 06 10 15 19 25 27; do
+            echo "PREVIEW$t $(ffmpeg -loglevel error -ss $t -i Tempo-demo.mp4 -frames:v 1 -vf scale=640:-2 -f mjpeg -q:v 4 - | base64 -w0)"
+          done
+      - uses: actions/upload-artifact@v6
+        with:
+          name: Tempo-demo
+          path: Tempo-demo.mp4
+  publicar:
+    needs: export
+    runs-on: ubuntu-latest
+    if: github.repository == 'jeslxdev/mod-java-mine-tempo' && startsWith(github.event.head_commit.message, 'Publicar vídeo 1.0.0')
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: Tempo-demo
+      - name: Anexar à versão 1.0.0
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release upload v1.0.0 Tempo-demo.mp4 --repo "$GITHUB_REPOSITORY"
+          gh release view v1.0.0 --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[] | select(.name=="Tempo-demo.mp4") | [.url,.size,.state]'
