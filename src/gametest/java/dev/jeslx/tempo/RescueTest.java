@@ -41,7 +41,8 @@ public class RescueTest {
         if (sample.safe(level, player)) throw new AssertionError("Destino obstruído");
         helper.setBlock(floor.above(), Blocks.AIR);
 
-        // Allow initial spawn protection to expire, then simulate an older safe frame.
+        // This player is detached from the player list, so simulate its initial ticks explicitly.
+        for (int i = 0; i < 100; i++) player.tick();
         helper.runAfterDelay(80, () -> {
             player.setGameMode(GameType.SURVIVAL);
             if (player.isCreative() || player.isSpectator()) throw new AssertionError("Esperava Sobrevivência");
@@ -58,7 +59,16 @@ public class RescueTest {
             player.setDeltaMovement(0, -2, 0);
             player.fallDistance = 50;
             System.out.println("Tempo test: landing safe=" + before.safe(level, player));
+            System.out.println("Tempo test: invulnerable=" + player.isInvulnerableTo(level, player.damageSources().fall()));
             boolean damage = player.hurtServer(level, player.damageSources().fall(), 1000);
+            if (!damage) {
+                for (var type : java.util.List.of(ServerPlayer.class, ServerGamePacketListenerImpl.class,
+                        net.minecraft.world.entity.Entity.class)) {
+                    for (var m : type.getMethods()) {
+                        if (m.getName().matches("(?i).*(invul|loaded|spawnprotect|iscreative).*")) System.out.println("Tempo test: " + m);
+                    }
+                }
+            }
             if (!player.isAlive() || player.getHealth() != 17 || player.position().distanceTo(origin) > .001
                     || player.fallDistance != 0 || player.getDeltaMovement().lengthSqr() > .0001) {
                 throw new AssertionError("Resgate falhou: " + player.position() + ", HP " + player.getHealth()
