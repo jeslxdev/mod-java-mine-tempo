@@ -32,7 +32,7 @@ jobs:
         if: always()
         run: |
           ls frames | wc -l
-          for n in 0020 0090 0122 0270 0288 0450 0480 0530; do
+          for n in 0020 0090 0122 0270 0300 0450 0480 0500 0518 0530 0550; do
             if test -f frames/tempo$n.png; then
               echo "PREVIEW$n $(ffmpeg -loglevel error -i frames/tempo$n.png -vf scale=420:-2 -f mjpeg -q:v 5 - | base64 -w0)"
             fi

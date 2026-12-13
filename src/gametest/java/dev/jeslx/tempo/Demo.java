@@ -52,6 +52,18 @@ public class Demo implements FabricClientGameTest {
                     var b = new BlockPos(x+j, y-40, z+i);
                     level.setBlockAndUpdate(b, (i%4==0 || j%4==0 ? Blocks.SEA_LANTERN : Blocks.DEEPSLATE_TILES).defaultBlockState());
                 }
+                for (int i : new int[]{5,15,25}) {
+                    var mark = i==5 ? Blocks.DIAMOND_BLOCK : i==15 ? Blocks.EMERALD_BLOCK : Blocks.GOLD_BLOCK;
+                    for (int j=-3;j<=3;j++) {
+                        for (int k=0;k<=4;k++) {
+                            if (Math.abs(j)==3 || k==4) {
+                                var block = k==1 || k==4 && Math.abs(j)<2 ? mark : Blocks.DEEPSLATE_BRICKS;
+                                level.setBlockAndUpdate(new BlockPos(x+j,y+k,z+i),block.defaultBlockState());
+                            }
+                        }
+                        if (Math.abs(j)==2) level.setBlockAndUpdate(new BlockPos(x+j,y+3,z+i),Blocks.SEA_LANTERN.defaultBlockState());
+                    }
+                }
                 p.connection.teleport(x+.5,y,z+.5,0,18);
             });
             c.runOnClient(mc -> {
@@ -65,13 +77,14 @@ public class Demo implements FabricClientGameTest {
             world.getClientWorld().waitForChunksRender();
             report("inicio");
             shoot(30);
+            report("30 quadros");
             walk(75);
             shoot(6);
             report("antes R");
             c.getInput().pressKey(GLFW.GLFW_KEY_R);
             shoot(50);
             verify("R", 0);
-            c.waitTicks(65);
+            c.waitTicks(120);
             shoot(16);
             walk(109);
             c.getInput().holdShift();
@@ -84,11 +97,18 @@ public class Demo implements FabricClientGameTest {
             verify("Shift R", 0);
             c.waitTicks(35);
             shoot(12);
-            walk(125);
-            c.runOnClient(mc -> mc.player.setXRot(60));
-            walk(19);
+            c.getInput().holdKey(GLFW.GLFW_KEY_W);
+            shoot(116);
+            for (int i=1;i<=28;i++) {
+                final float pitch = 18 + 2*i;
+                c.runOnClient(mc -> mc.player.setXRot(pitch));
+                shoot(1);
+            }
+            c.getInput().releaseKey(GLFW.GLFW_KEY_W);
             report("queda");
-            shoot(75);
+            shoot(32);
+            report("impacto");
+            shoot(43);
             verify("automatico", 22);
         }
     }
@@ -96,7 +116,7 @@ public class Demo implements FabricClientGameTest {
         server.runOnServer(s -> {
             var p = s.getPlayerList().getPlayers().getFirst();
             System.out.println("DEMO " + frame + " " + event + " z=" + (p.getZ()-z-.5)
-                    + " y=" + (p.getY()-y) + " hp=" + p.getHealth() + " onGround=" + p.onGround());
+                    + " y=" + (p.getY()-y) + " hp=" + p.getHealth() + " onGround=" + p.onGround() + " tick=" + s.overworld().getGameTime());
         });
     }
     private void verify(String event, int max) {
@@ -114,7 +134,6 @@ public class Demo implements FabricClientGameTest {
     }
     private void shoot(int ticks) {
         for (int i=0;i<ticks;i++) {
-            c.waitTick();
             String name = String.format("tempo%04d",frame++);
             var png = c.takeScreenshot(name);
             try {
