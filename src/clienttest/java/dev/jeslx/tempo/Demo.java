@@ -18,6 +18,7 @@ import java.nio.file.StandardCopyOption;
 import java.io.IOException;
 
 public class Demo implements FabricClientGameTest {
+    private final String scene = System.getenv("TEMPO_SCENE");
     private int frame;
     private int x, z, y;
     private ClientGameTestContext c;
@@ -89,7 +90,49 @@ public class Demo implements FabricClientGameTest {
                     level.setBlockAndUpdate(at.above(),Blocks.SPRUCE_FENCE.defaultBlockState());
                     level.setBlockAndUpdate(at.above(2),Blocks.LANTERN.defaultBlockState());
                 }
-                p.connection.teleport(x+.5,y,z+.5,0,10);
+                if (scene.equals("resgate")) p.connection.teleport(x+.5,y,z+.5,0,10);
+                else {
+                    boolean diving = scene.equals("ponto");
+                    int h = diving ? 23 : 56;
+                    int end = diving ? 8 : 20;
+                    level.setDayTime(diving ? 11500L : 1000L);
+                    // A high dive into a spring or an unfinished footbridge.
+                    for (int i=-4;i<=end;i++) for(int j=-2;j<=2;j++){
+                        var deck = new BlockPos(x+j,y+h-1,z+i);
+                        boolean edge = Math.abs(j)==2;
+                        var material = edge ? Blocks.DARK_OAK_LOG : diving ? Blocks.BIRCH_PLANKS : Blocks.SPRUCE_PLANKS;
+                        level.setBlockAndUpdate(deck,material.defaultBlockState());
+                        if (edge) {
+                            level.setBlockAndUpdate(deck.above(),Blocks.DARK_OAK_FENCE.defaultBlockState());
+                            if (i%5==0 || i==end) {
+                                level.setBlockAndUpdate(deck.above(2), (diving ? Blocks.LANTERN : Blocks.SOUL_LANTERN).defaultBlockState());
+                                for (int k=1;k<h;k++) level.setBlockAndUpdate(deck.below(k),Blocks.DARK_OAK_LOG.defaultBlockState());
+                            }
+                        }
+                    }
+                    for(int j=-1;j<=1;j++) {
+                        level.setBlockAndUpdate(new BlockPos(x+j,y+h-1,z),Blocks.GOLD_BLOCK.defaultBlockState());
+                        level.setBlockAndUpdate(new BlockPos(x+j,y+h-1,z+end),
+                                (diving?Blocks.PRISMARINE_BRICKS:Blocks.RED_CONCRETE).defaultBlockState());
+                    }
+                    if (diving) {
+                        for(int i=4;i<=15;i++) for(int j=-5;j<=5;j++) {
+                            boolean edge = i==4 || i==15 || Math.abs(j)==5;
+                            var at = new BlockPos(x+j,y-1,z+i);
+                            for(int k=0;k<5;k++)level.setBlockAndUpdate(at.above(k+1),Blocks.AIR.defaultBlockState());
+                            level.setBlockAndUpdate(at.below(3),((j%3==0 && i%3==0)?Blocks.SEA_LANTERN:Blocks.PRISMARINE).defaultBlockState());
+                            for (int k=2;k>=0;k--) level.setBlockAndUpdate(at.below(k),
+                                    (edge ? Blocks.PRISMARINE_BRICKS : Blocks.WATER).defaultBlockState());
+                        }
+                        for(int i=0;i<=end;i+=4) for(int side : new int[]{-1,1}) {
+                            var post = new BlockPos(x+side*2,y+h,z+i);
+                            for(int k=0;k<=4;k++) level.setBlockAndUpdate(post.above(k),Blocks.CHERRY_LOG.defaultBlockState());
+                            for(int a=0;a<=2;a++)level.setBlockAndUpdate(post.above(4).offset(-side*a,0,0),Blocks.CHERRY_PLANKS.defaultBlockState());
+                            level.setBlockAndUpdate(post.above(3).offset(-side,0,0),Blocks.SHROOMLIGHT.defaultBlockState());
+                        }
+                    }
+                    p.connection.teleport(x+.5,y+h,z+.5,0,diving?17:22);
+                }
                 p.getFoodData().setFoodLevel(17); // prevent regeneration during the demonstration
             });
             c.runOnClient(mc -> {
@@ -102,90 +145,115 @@ public class Demo implements FabricClientGameTest {
             c.waitTicks(140);
             world.getClientWorld().waitForChunksRender();
             report("inicio");
-            shoot(8);
-            c.getInput().holdKey(GLFW.GLFW_KEY_LEFT_SHIFT);
-            shoot(3);
-            c.getInput().pressKey(GLFW.GLFW_KEY_V);
-            shoot(6);
-            c.getInput().releaseKey(GLFW.GLFW_KEY_LEFT_SHIFT);
-            shoot(27);
-            c.getInput().holdKey(GLFW.GLFW_KEY_W);
-            shoot(26);
-            tilt(10,69,12);
-            c.getInput().releaseKey(GLFW.GLFW_KEY_W);
-            shoot(10);
-            report("antes");
-            server.runOnServer(s -> {
-                var p = s.getPlayerList().getPlayers().getFirst();
-                var level = s.overworld();
-                if (p.getHealth() != 20 || p.isCreative() || level.getDifficulty() != Difficulty.NORMAL)
-                    throw new AssertionError("Condições de Sobrevivência inválidas");
-                var creeper = EntityType.CREEPER.create(level,EntitySpawnReason.COMMAND);
-                creeper.setPos(p.getX(),p.getY(),p.getZ()+2.824009622509346);
-                creeper.setYRot(180);
-                creeper.setYHeadRot(180);
-                creeper.setTarget(p);
-                level.addFreshEntity(creeper);
-                System.out.println("DEMO mode=survival difficulty=" + level.getDifficulty()
-                        + " mob=" + creeper.getType() + " distance=" + creeper.distanceTo(p));
-            });
-            tilt(69,13,9);
-            shoot(18);
-            report("creeper");
-            shoot(11);
-            report("depois");
-            shoot(27);
-            report("antes R");
-            int holes = holes();
-            if (holes < 1) throw new AssertionError("Nenhuma cratera detectada");
-            float after = server.computeOnServer(s -> s.getPlayerList().getPlayers().getFirst().getHealth());
-            c.getInput().pressKey(GLFW.GLFW_KEY_R);
-            shoot(16);
-            report("apos R");
-            shoot(56);
-            report("fim");
-            int remaining = holes();
-            System.out.println("DEMO crater " + holes + " -> " + remaining);
-            if (remaining != 0) throw new AssertionError("Chão incompleto");
-            server.runOnServer(s -> {
-                var p=s.getPlayerList().getPlayers().getFirst();
-                if (after <= 1 || after > 2 || p.getHealth()!=20 || !p.isAlive() || p.getZ()-z>5.5)
-                    throw new AssertionError("Verificar corações e retorno: " + after + " -> " + p.getHealth());
-            });
-            c.getInput().holdKey(GLFW.GLFW_KEY_W);
-            shoot(27);
-            c.getInput().releaseKey(GLFW.GLFW_KEY_W);
-            shoot(14);
-            report("antes V");
-            c.getInput().pressKey(GLFW.GLFW_KEY_V);
-            shoot(39);
-            report("apos V");
-            if (Math.abs(offset()) > .05) throw new AssertionError("Não voltou ao ponto");
-            c.getInput().holdKey(GLFW.GLFW_KEY_W);
-            shoot(18);
-            c.getInput().releaseKey(GLFW.GLFW_KEY_W);
-            shoot(8);
-            c.getInput().pressKey(GLFW.GLFW_KEY_V);
-            shoot(45);
-            report("recarga");
-            if (offset() < 2) throw new AssertionError("Voltou durante a recarga");
-            // Past the ten-second window, restored dirt must not also exist as item drops.
-            server.runOnServer(s -> {
-                var player = s.getPlayerList().getPlayers().getFirst();
-                var area = new net.minecraft.world.phys.AABB(x-7, y-6, z+2, x+7, y+5, z+18);
-                var drops = s.overworld().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, area);
-                for (var item : drops) {
-                    if (item.getItem().is(Blocks.DIRT.asItem()) || item.getItem().is(Blocks.COARSE_DIRT.asItem()))
-                        throw new AssertionError("Terra duplicada na trilha");
-                }
-                for (int i=0; i<player.getInventory().getContainerSize(); i++) {
-                    var stack = player.getInventory().getItem(i);
-                    if (stack.is(Blocks.DIRT.asItem()) || stack.is(Blocks.COARSE_DIRT.asItem()))
-                        throw new AssertionError("Terra duplicada no inventário");
-                }
-                System.out.println("DEMO sem duplicação de terra após 200 ticks");
-            });
+            switch (scene) {
+                case "resgate" -> rescue();
+                case "queda" -> fall();
+                case "ponto" -> point();
+                default -> throw new AssertionError(scene);
+            }
         }
+    }
+
+    private void rescue() {
+        shoot(45);
+        c.getInput().holdKey(GLFW.GLFW_KEY_W);
+        shoot(29);
+        tilt(10,52,11);
+        c.getInput().releaseKey(GLFW.GLFW_KEY_W);
+        shoot(9);
+        report("perigo");
+        double before=offset();
+        server.runOnServer(s -> {
+            var p=s.getPlayerList().getPlayers().getFirst();
+            var level=s.overworld();
+            var mob=EntityType.CREEPER.create(level,EntitySpawnReason.COMMAND);
+            mob.setPos(p.getX(),p.getY(),p.getZ()+1.65);
+            mob.setYRot(180);
+            mob.setYHeadRot(180);
+            mob.setTarget(p);
+            level.addFreshEntity(mob);
+            mob.ignite();
+            System.out.println("DEMO creeper=" + mob.distanceTo(p) + " mode=" + (p.isCreative()?"creative":"survival"));
+        });
+        tilt(52,15,9);
+        shoot(18);
+        report("antes do impacto");
+        shoot(12);
+        report("depois do impacto");
+        shoot(47);
+        tilt(10,22,12);
+        shoot(18);
+        report("fim");
+        System.out.println("DEMO cratera remanescente=" + holes());
+        if(before-offset()<3 || holes()!=0 || hp()!=20) throw new AssertionError("Resgate automático");
+    }
+
+    private void fall() {
+        shoot(37);
+        c.getInput().holdKey(GLFW.GLFW_KEY_W);
+        shoot(70);
+        tilt(22,63,23);
+        shoot(11);
+        report("borda");
+        c.getInput().releaseKey(GLFW.GLFW_KEY_W);
+        tilt(63,82,14);
+        shoot(6);
+        report("queda");
+        double dropped=56-altitude();
+        c.getInput().holdKey(GLFW.GLFW_KEY_LEFT_SHIFT);
+        shoot(3);
+        c.getInput().pressKey(GLFW.GLFW_KEY_R);
+        shoot(5);
+        c.getInput().releaseKey(GLFW.GLFW_KEY_LEFT_SHIFT);
+        shoot(47);
+        report("de volta");
+        tilt(22,13,15);
+        shoot(14);
+        if(dropped<5 || Math.abs(altitude()-56)>.1 || hp()!=20 || Math.abs(offset())>.2)
+            throw new AssertionError("Rebobinar 10 segundos");
+    }
+
+    private void point() {
+        shoot(23);
+        c.getInput().holdKey(GLFW.GLFW_KEY_LEFT_SHIFT);
+        shoot(4);
+        c.getInput().pressKey(GLFW.GLFW_KEY_V);
+        shoot(7);
+        c.getInput().releaseKey(GLFW.GLFW_KEY_LEFT_SHIFT);
+        shoot(32);
+        report("marcado");
+        c.getInput().holdKey(GLFW.GLFW_KEY_W);
+        shoot(23);
+        tilt(17,72,18);
+        shoot(6);
+        c.getInput().releaseKey(GLFW.GLFW_KEY_W);
+        shoot(24);
+        report("mergulho");
+        double low = altitude();
+        c.getInput().holdKey(GLFW.GLFW_KEY_SPACE);
+        tilt(72,4,17);
+        shoot(31);
+        c.getInput().releaseKey(GLFW.GLFW_KEY_SPACE);
+        report("antes V");
+        c.getInput().pressKey(GLFW.GLFW_KEY_V);
+        shoot(52);
+        report("volta");
+        if (low>2 || Math.abs(altitude()-23)>.05 || Math.abs(offset())>.05 || hp()!=20)
+            throw new AssertionError("Volta ao ponto");
+        c.getInput().holdKey(GLFW.GLFW_KEY_W);
+        shoot(14);
+        c.getInput().releaseKey(GLFW.GLFW_KEY_W);
+        shoot(9);
+        c.getInput().pressKey(GLFW.GLFW_KEY_V);
+        shoot(55);
+        report("recarga");
+        if(offset()<2) throw new AssertionError("Recarga");
+    }
+    private double altitude() {
+        return server.computeOnServer(s -> s.getPlayerList().getPlayers().getFirst().getY()-y);
+    }
+    private float hp() {
+        return server.computeOnServer(s -> s.getPlayerList().getPlayers().getFirst().getHealth());
     }
     private double offset() {
         return server.computeOnServer(s -> s.getPlayerList().getPlayers().getFirst().getZ() - z - .5);
