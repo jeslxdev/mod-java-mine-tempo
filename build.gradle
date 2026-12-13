@@ -1,0 +1,49 @@
+buildscript {
+    repositories {
+        maven { url = 'https://maven.fabricmc.net/' }
+        mavenCentral()
+        gradlePluginPortal()
+    }
+    dependencies { classpath 'net.fabricmc:fabric-loom:1.19.7' }
+}
+
+def mc = providers.gradleProperty('mc').getOrElse('26.4')
+def apis = [
+    '26.4': '0.169.3',
+    '26.3': '0.169.0',
+    '26.2': '0.161.1',
+    '26.1.2': '0.155.4',
+    '26.1.1': '0.145.4',
+    '26.1': '0.145.1',
+    '1.21.11': '0.141.7',
+    '1.21.1': '0.116.9'
+]
+if (!apis.containsKey(mc)) throw new GradleException("Use -Pmc= com uma destas versões: ${apis.keySet()}")
+def legacy = mc.startsWith('1.')
+def javaLevel = legacy ? 21 : 25
+apply plugin: (legacy ? 'net.fabricmc.fabric-loom-remap' : 'net.fabricmc.fabric-loom')
+group = 'dev.jeslx'
+version = "1.0.0+${mc}"
+repositories { mavenCentral() }
+dependencies {
+    minecraft "com.mojang:minecraft:${mc}"
+    if (legacy) mappings loom.officialMojangMappings()
+    def config = legacy ? 'modImplementation' : 'implementation'
+    add(config, "net.fabricmc:fabric-loader:0.20.1")
+    add(config, "net.fabricmc.fabric-api:fabric-api:${apis[mc]}+${mc}")
+    testImplementation 'org.junit.jupiter:junit-jupiter:5.12.2'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher:1.12.2'
+}
+tasks.withType(JavaCompile).configureEach {
+    options.release = javaLevel
+    options.encoding = 'UTF-8'
+}
+processResources {
+    def props = [version: project.version, mc: mc, javaLevel: javaLevel, api: apis[mc]]
+    inputs.properties(props)
+    filesMatching('fabric.mod.json') { expand(props) }
+}
+test {
+    useJUnitPlatform()
+    testLogging { events 'passed', 'skipped', 'failed' }
+}

@@ -1,5 +1,7 @@
 name: Compilar Tempo
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
@@ -10,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        minecraft: ['26.4', '26.3', '26.2', '26.1.2', '1.21.11', '1.21.1']
+        minecraft: ['26.4', '26.3', '26.2', '26.1.2', '26.1.1', '26.1', '1.21.11', '1.21.1']
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -24,5 +26,5 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: Tempo-${{ matrix.minecraft }}
-          path: build/libs/tempo-*.jar
+          path: build/libs/tempo-1.0.0+${{ matrix.minecraft }}.jar
           if-no-files-found: error
