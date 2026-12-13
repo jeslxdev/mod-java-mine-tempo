@@ -1,6 +1,14 @@
 package dev.jeslx.tempo;
 
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
+import com.mojang.authlib.GameProfile;
+import java.util.UUID;
+import net.minecraft.network.Connection;
+import net.minecraft.network.protocol.PacketFlow;
+import net.minecraft.server.level.ClientInformation;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.CommonListenerCookie;
+import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.level.GameType;
@@ -11,7 +19,11 @@ public class RescueTest {
     @GameTest(maxTicks = 160)
     public void fatalFall(GameTestHelper helper) {
         var level = helper.getLevel();
-        var player = helper.makeMockServerPlayerInLevel();
+        // GameTestHelper's built-in mock always reports Creative, even after setGameMode.
+        var profile = new GameProfile(UUID.randomUUID(), "TempoTest");
+        var player = new ServerPlayer(level.getServer(), level, profile, ClientInformation.createDefault());
+        player.connection = new ServerGamePacketListenerImpl(level.getServer(), new Connection(PacketFlow.SERVERBOUND),
+                player, CommonListenerCookie.createInitial(profile, false));
         player.setGameMode(GameType.SURVIVAL);
         var floor = new BlockPos(1, 0, 1);
         helper.setBlock(floor, Blocks.STONE);
@@ -32,6 +44,7 @@ public class RescueTest {
         // Allow initial spawn protection to expire, then simulate an older safe frame.
         helper.runAfterDelay(80, () -> {
             player.setGameMode(GameType.SURVIVAL);
+            if (player.isCreative() || player.isSpectator()) throw new AssertionError("Esperava Sobrevivência");
             player.getAbilities().invulnerable = false;
             player.setPos(origin);
             player.setOnGround(true);
