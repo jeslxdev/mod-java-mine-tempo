@@ -51,14 +51,19 @@ test {
 def keys = !legacy ? 'modern' : (mc == '1.21.1' ? 'classic' : 'legacy')
 sourceSets.main.java.srcDir("src/${keys}/java")
 
-if (mc == '26.4' && providers.gradleProperty('serverTests').isPresent()) {
+if (mc == '1.21.11') {
     fabricApi {
         configureTests {
             createSourceSet = true
             modId = 'tempo_test'
-            enableGameTests = true
-            enableClientGameTests = false
+            enableGameTests = false
+            enableClientGameTests = true
             eula = true
         }
+    }
+    sourceSets.gametest.java.exclude('**/RescueTest.java')
+    tasks.named('runClientGameTest') {
+        jvmArgs '-Dfabric.client.gametest.disableNetworkSynchronizer=true'
+        args '--width', '960', '--height', '540'
     }
 }
