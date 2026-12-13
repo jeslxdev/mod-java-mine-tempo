@@ -7,6 +7,8 @@ permissions:
   contents: read
 jobs:
   build:
+    env:
+      TEMPO_DEBUG: 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:

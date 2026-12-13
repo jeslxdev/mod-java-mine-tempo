@@ -31,13 +31,20 @@ public class RescueTest {
 
         // Allow initial spawn protection to expire, then simulate an older safe frame.
         helper.runAfterDelay(80, () -> {
+            player.setGameMode(GameType.SURVIVAL);
+            player.getAbilities().invulnerable = false;
             player.setPos(origin);
             player.setOnGround(true);
             player.setHealth(17);
+            var before = Moment.capture(player, null);
+            System.out.println("Tempo test: sample=" + before + " safe=" + before.safe(level, player)
+                    + " spectator=" + player.isSpectator() + " creative=" + player.isCreative()
+                    + " removed=" + player.isRemoved() + " sleeping=" + player.isSleeping());
             Tempo.record(player, level.getGameTime() - 100);
             player.setPos(origin.add(2, 0, 0));
             player.setDeltaMovement(0, -2, 0);
             player.fallDistance = 50;
+            System.out.println("Tempo test: landing safe=" + before.safe(level, player));
             boolean damage = player.hurtServer(level, player.damageSources().fall(), 1000);
             if (!player.isAlive() || player.getHealth() != 17 || player.position().distanceTo(origin) > .001
                     || player.fallDistance != 0 || player.getDeltaMovement().lengthSqr() > .0001) {
