@@ -48,16 +48,15 @@ public final class Terrain {
     private final Set<Entity> fatalSources = Collections.newSetFromMap(new IdentityHashMap<>());
 
     static void init() {
-        ServerTickEvents.END_WORLD_TICK.register(level -> {
-            var journal = levels.get(level);
-            if (journal != null) journal.finish(level);
+        ServerTickEvents.END_SERVER_TICK.register(server -> {
+            for (var level : List.copyOf(levels.keySet())) levels.get(level).finish(level);
         });
         ServerChunkEvents.CHUNK_UNLOAD.register((level, chunk) -> {
             var journal = levels.get(level);
             if (journal == null) return;
             var cp = chunk.getPos();
             for (var c : List.copyOf(journal.pending.values())) {
-                if ((c.pos.getX() >> 4) == cp.x && (c.pos.getZ() >> 4) == cp.z)
+                if (cp.equals(new net.minecraft.world.level.ChunkPos(c.pos)))
                     journal.release(level, c);
             }
         });

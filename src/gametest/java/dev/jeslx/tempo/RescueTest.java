@@ -73,6 +73,22 @@ public class RescueTest {
             }
             if (player.hurtServer(level, player.damageSources().generic(), 1000) || !player.isAlive())
                 throw new AssertionError("Proteção após o resgate");
+            // Use a deterministic clock to check the entire cooldown and persistence boundary.
+            long clock = 1_000_000L;
+            if (Waypoint.use(player, "marcar", clock) != 1) throw new AssertionError("Marcação");
+            player.setPos(origin.add(2, 0, 0));
+            player.setHealth(8);
+            helper.setBlock(floor.above(), Blocks.STONE);
+            if (Waypoint.use(player, "ponto", clock) != 0) throw new AssertionError("Destino bloqueado");
+            helper.setBlock(floor.above(), Blocks.AIR);
+            if (Waypoint.use(player, "ponto", clock) != 1 || player.position().distanceTo(origin) > .001
+                    || player.getHealth() != 8) throw new AssertionError("Retorno ao ponto sem cura");
+            if (Waypoint.use(player, "marcar", clock + 1) != 1) throw new AssertionError("Remarcação");
+            player.setPos(origin.add(2, 0, 0));
+            if (Waypoint.use(player, "ponto", clock + 299999) != 0
+                    || Waypoint.use(player, "ponto", clock + 300000) != 1
+                    || player.position().distanceTo(origin) > .001) throw new AssertionError("Recarga de 5 min");
+            System.out.println("TEMPO PASS bloqueio, ponto, vida preservada, remarcação e recarga 299999/300000");
             helper.succeed();
         });
     }

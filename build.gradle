@@ -64,3 +64,21 @@ if (mc == '26.4' && providers.gradleProperty('serverTests').isPresent()) {
         }
     }
 }
+
+if (mc == '1.21.11' && providers.gradleProperty('clientTests').isPresent()) {
+    fabricApi {
+        configureTests {
+            createSourceSet = true
+            modId = 'tempo_test'
+            enableGameTests = false
+            enableClientGameTests = true
+            eula = true
+        }
+    }
+    sourceSets.gametest.java.setSrcDirs(['src/clienttest/java'])
+    sourceSets.gametest.resources.setSrcDirs(['src/clienttest/resources'])
+    tasks.named('runClientGameTest') {
+        jvmArgs '-Dfabric.client.gametest.disableNetworkSynchronizer=true'
+        args '--width', '960', '--height', '540'
+    }
+}
